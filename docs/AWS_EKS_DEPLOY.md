@@ -126,6 +126,7 @@ eksctl delete cluster --name spin-the-wheel-demo --region us-east-1 --wait
 
 # 3. 刪除 ECR Repository（含所有推送的 Image）
 aws ecr delete-repository --repository-name spin-the-wheel --region us-east-1 --force
+aws ecr delete-repository --repository-name simple-calculator --region us-east-1 --force
 
 # 4. 最終確認無殘留計費資源
 aws eks list-clusters --region us-east-1

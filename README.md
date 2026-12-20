@@ -14,6 +14,7 @@
 | **📘 Swagger UI (OpenAPI 3)** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/swagger-ui/index.html | 完整互動式 REST API 文件與測試介面 |
 | **💚 Readiness Health Probe** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/actuator/health/readiness | Kubernetes Readiness / AWS ALB 健康檢查端點 |
 | **📊 Prometheus Metrics** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/actuator/prometheus | 抽獎延遲、防超賣降級計數、限流與風控攔截等即時指標 |
+| **🧮 Simple Calculator 共用試玩頁** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/calculator | 第一題純 Java 21 計算機共用同座 EKS 與同一顆 ALB |
 
 > **註**：上述端點部署於最低成本 AWS EKS（`us-east-1`、`1 × t3.medium` Spot + ALB Ingress）；展示期結束並執行 [`docs/AWS_EKS_DEPLOY.md`](docs/AWS_EKS_DEPLOY.md) 清理流程後將停止計費並下線。
 

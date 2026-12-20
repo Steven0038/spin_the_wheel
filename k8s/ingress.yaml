@@ -18,6 +18,13 @@ spec:
   rules:
     - http:
         paths:
+          - path: /calculator
+            pathType: Prefix
+            backend:
+              service:
+                name: simple-calculator
+                port:
+                  number: 80
           - path: /
             pathType: Prefix
             backend:

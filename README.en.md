@@ -14,6 +14,7 @@ A high-concurrency, cloud-native distributed eCommerce **Spin-The-Wheel Lottery 
 | **📘 Swagger UI (OpenAPI 3)** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/swagger-ui/index.html | Interactive REST API explorer & live try-out console |
 | **💚 Readiness Health Probe** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/actuator/health/readiness | Kubernetes Readiness & AWS ALB target health endpoint |
 | **📊 Prometheus Metrics** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/actuator/prometheus | Real-time draw latency, oversell-prevented counters & security block metrics |
+| **🧮 Simple Calculator Demo (Shared ALB)** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/calculator | Pure Java 21 calculator hosted on the same EKS cluster & ALB |
 
 > **Note**: Hosted on a minimal-cost AWS EKS demo cluster (`us-east-1`, `1 × t3.medium` Spot + ALB Ingress). Teardown instructions are documented in [`docs/AWS_EKS_DEPLOY.md`](docs/AWS_EKS_DEPLOY.md).
 
