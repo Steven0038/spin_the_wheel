@@ -1,6 +1,21 @@
 # Spin The Wheel — High-Concurrency Distributed Lottery Microservice
 
+**繁體中文** | [English](README.en.md)
+
 以 **Java 21 + Spring Boot 3.4 + PostgreSQL 16 + Liquibase + Redis 7 + Resilience4j + Guava + MaxMind GeoIP2** 打造的高併發分散式電商「大轉盤抽獎」微服務，完整覆蓋雲端原生水平擴展（Kubernetes / AWS EKS）、防超賣、防超抽、防死鎖、防重複抽獎、多層風控防禦與可觀測性。
+
+---
+
+## 🌐 AWS EKS 線上展示端點（Live Demo Access URLs）
+
+| 服務入口 | 公開存取網址 | 說明 |
+| --- | --- | --- |
+| **🎡 互動式大轉盤首頁** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/ | 支援一鍵註冊體驗帳號、單抽/三連抽真實動畫、即時庫存更新、個人中獎紀錄與冪等重送驗證 |
+| **📘 Swagger UI (OpenAPI 3)** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/swagger-ui/index.html | 完整互動式 REST API 文件與測試介面 |
+| **💚 Readiness Health Probe** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/actuator/health/readiness | Kubernetes Readiness / AWS ALB 健康檢查端點 |
+| **📊 Prometheus Metrics** | http://k8s-spinthew-spinthew-0a6fa3de26-114559061.us-east-1.elb.amazonaws.com/actuator/prometheus | 抽獎延遲、防超賣降級計數、限流與風控攔截等即時指標 |
+
+> **註**：上述端點部署於最低成本 AWS EKS（`us-east-1`、`1 × t3.medium` Spot + ALB Ingress）；展示期結束並執行 [`docs/AWS_EKS_DEPLOY.md`](docs/AWS_EKS_DEPLOY.md) 清理流程後將停止計費並下線。
 
 ---
 
