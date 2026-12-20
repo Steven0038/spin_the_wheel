@@ -353,8 +353,12 @@ class SecurityAndRiskIntegrationTest {
     }
 
     @Test
-    @DisplayName("可觀測性與 K8s 探針測試：Actuator readiness 回傳 200 UP，Prometheus 暴露業務指標")
+    @DisplayName("可觀測性與 K8s 探針測試：首頁轉盤 UI 回傳 200，Actuator readiness 回傳 200 UP，Prometheus 暴露業務指標")
     void shouldExposeHealthProbesAndPrometheusMetrics() throws Exception {
+        mockMvc.perform(get("/")
+                        .header("X-Forwarded-For", "198.51.100.90"))
+                .andExpect(status().isOk());
+
         mockMvc.perform(get("/actuator/health/readiness"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
