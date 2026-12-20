@@ -18,6 +18,157 @@
 
 ---
 
+## 系統架構圖
+
+### 1. AWS EKS 雲端原生與多層防禦微服務架構
+
+```mermaid
+flowchart TB
+    User["Member / Admin Client"] -->|HTTP / HTTPS| ALB["AWS Application Load Balancer\n(ALB Ingress, target-type: ip)"]
+
+    subgraph EKS["AWS EKS Cluster (us-east-1, K8s 1.37, t3.medium Spot, OIDC + IRSA)"]
+        ALB -->|Readiness Probe & Routing| Svc["K8s Service: spin-the-wheel\n(ClusterIP :80 -> :8080)"]
+        HPA["HorizontalPodAutoscaler\n(2..6 Pods, CPU 70% / Mem 80%)"] -.->|Auto Scale| Pod
+
+        subgraph Pod["spin-the-wheel Pods (Non-Root UID 1001, JRE 21 Alpine)"]
+            direction TB
+            F1["1. CorrelationIdFilter\n(X-Request-Id -> SLF4J MDC)"]
+            F2["2. IpSecurityFilter\n(Redis/PG Blacklist + MaxMind GeoIP2)"]
+            F3["3. RateLimitFilter\n(L1 Guava + L2 Redis Lua + Auto-Ban)"]
+            F4["4. JwtAuthenticationFilter\n(Stateless JWT + RBAC)"]
+            F1 --> F2 --> F3 --> F4
+
+            F4 --> CmdSide["CQRS Command Side\nLotteryDraw / AdminCampaign / Auth\n(Resilience4j Bulkhead + Fail-Closed CB)"]
+            F4 --> QrySide["CQRS Query Side\nCampaignQuery / DrawRecordQuery\n(Cache-Aside + Fail-Open CB)"]
+            CmdSide --> Domain["DDD Pure Domain\nCampaign Aggregate + ProbabilityBps\nDrawEngine (SecureRandom CDF)"]
+            Obs["Observability\n/actuator/health/readiness\n/actuator/prometheus & Swagger UI"]
+        end
+
+        subgraph DataPlane["In-Cluster Private Data Layer (Strictly ClusterIP)"]
+            Redis[("Redis 7\nLua Distributed Lock\nIdempotency Store\nCache-Aside (Anti-Penetration/Breakdown/Avalanche)\nLua Rate Limit & Hot IP Blacklist")]
+            PG[("PostgreSQL 16 (Liquibase)\nAtomic Stock & Quota SQL\nCHECK & UNIQUE Constraints\nDraw Records & IP Audit")]
+        end
+
+        CmdSide --> Redis
+        CmdSide --> PG
+        QrySide --> Redis
+        QrySide --> PG
+        F2 --> Redis
+        F3 --> Redis
+        F3 --> PG
+    end
+```
+
+### 2. 高併發防超賣、防超抽與防死鎖抽獎時序（內外雙 Bean 設計）
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant Filters as Security & RateLimit Filters
+    participant Cmd as LotteryDrawCommandService
+    participant Redis as Redis 7 (Lua)
+    participant Tx as LotteryDrawTransactionExecutor
+    participant Engine as DrawEngine (Pure Domain)
+    participant PG as PostgreSQL 16
+
+    Client->>Filters: POST /api/v1/campaigns/{id}/draws (JWT + Idempotency-Key)
+    Filters->>Cmd: Pass IP/GeoIP, Guava+Redis RateLimit, JWT
+
+    Cmd->>Redis: tryAcquire(idemKey)
+    alt Completed Idempotency Hit
+        Redis-->>Client: Replay cached DrawResponse (200 OK)
+    else In-Progress Duplicate Click
+        Redis-->>Client: Reject 409 DUPLICATE_REQUEST_IN_PROGRESS
+    end
+
+    Cmd->>Redis: SET lock:user:{cid}:{uid} token NX PX ttl
+    Cmd->>Tx: executeAtomicDraw() [Begin DB Transaction]
+    Tx->>PG: Check DB draw_record idempotency fallback
+    Tx->>PG: Atomic Quota UPDATE (used_count + N <= max_draws)
+    Tx->>Engine: drawCandidate() x N (SecureRandom CDF, 10000 bps)
+    Note over Tx,PG: Sort physical prizes by prizeId ASC to prevent Deadlock
+    loop Each Physical Prize (sorted by prizeId ASC)
+        Tx->>PG: UPDATE prize SET remaining_stock = remaining_stock - 1 WHERE remaining_stock >= 1
+        alt updated == 0 (Out of Stock under Concurrency)
+            Tx->>Engine: resolveOutOfStockFallback() -> Consolation Prize
+        end
+    end
+    Tx->>PG: Batch INSERT draw_record (UNIQUE idempotency key)
+    Tx-->>Cmd: DB Transaction COMMIT
+    Cmd->>Redis: markCompleted(idemKey, payload) & evict(campaignCache)
+    Cmd->>Redis: EVAL release_lock.lua (verify token then DEL)
+    Cmd-->>Client: 200 OK DrawResponse + X-Request-Id
+```
+
+### 3. 核心資料模型（Liquibase 版控 Schema）
+
+```mermaid
+erDiagram
+    users ||--o{ user_draw_quota : has
+    users ||--o{ draw_record : wins
+    campaign ||--|{ prize : contains
+    campaign ||--o{ user_draw_quota : tracks
+    campaign ||--o{ draw_record : logs
+    prize ||--o{ draw_record : awarded_in
+
+    users {
+        BIGINT id PK
+        VARCHAR username UK
+        VARCHAR password_hash
+        VARCHAR role
+        TIMESTAMPTZ created_at
+    }
+    campaign {
+        BIGINT id PK
+        VARCHAR name
+        VARCHAR status
+        INT max_draws_per_user
+        INT max_batch_draw_size
+        TIMESTAMPTZ start_time
+        TIMESTAMPTZ end_time
+        BIGINT version
+    }
+    prize {
+        BIGINT id PK
+        BIGINT campaign_id FK
+        VARCHAR name
+        BOOLEAN is_consolation
+        INT probability_bps
+        INT total_stock
+        INT remaining_stock
+        BIGINT version
+    }
+    user_draw_quota {
+        BIGINT id PK
+        BIGINT campaign_id FK
+        BIGINT user_id FK
+        INT used_count
+    }
+    draw_record {
+        BIGINT id PK
+        VARCHAR request_id
+        INT draw_seq
+        BIGINT campaign_id FK
+        BIGINT user_id FK
+        BIGINT prize_id FK
+        BOOLEAN is_consolation
+        BOOLEAN is_fallback
+        VARCHAR client_ip
+    }
+    ip_blacklist {
+        BIGINT id PK
+        VARCHAR ip_address UK
+        VARCHAR reason
+        VARCHAR country_code
+        INT violation_count
+        BOOLEAN permanent
+        TIMESTAMPTZ expires_at
+    }
+```
+
+---
+
 ## 專案架構
 
 ```text
