@@ -1,0 +1,61 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-seed-default-spin-wheel-campaign
+      author: steven
+      context: "!no-seed"
+      changes:
+        - insert:
+            tableName: campaign
+            columns:
+              - column: { name: name, value: "安麗會員週年慶轉盤抽獎" }
+              - column: { name: description, value: "3 種精選獎品 + 銘謝惠顧（機率總和 100%），支援單抽與多連抽" }
+              - column: { name: status, value: "ACTIVE" }
+              - column: { name: max_draws_per_user, valueNumeric: 10 }
+              - column: { name: max_batch_draw_size, valueNumeric: 5 }
+              - column: { name: start_time, valueDate: "2025-01-01T00:00:00" }
+              - column: { name: end_time, valueDate: "2030-12-31T23:59:59" }
+              - column: { name: version, valueNumeric: 0 }
+              - column: { name: created_at, valueDate: "2026-01-01T00:00:00" }
+              - column: { name: updated_at, valueDate: "2026-01-01T00:00:00" }
+        - insert:
+            tableName: prize
+            columns:
+              - column: { name: campaign_id, valueNumeric: 1 }
+              - column: { name: name, value: "頭獎 - 紐崔萊雙X旗艦禮盒" }
+              - column: { name: is_consolation, valueBoolean: false }
+              - column: { name: probability_bps, valueNumeric: 500 }
+              - column: { name: total_stock, valueNumeric: 10 }
+              - column: { name: remaining_stock, valueNumeric: 10 }
+              - column: { name: sort_order, valueNumeric: 1 }
+              - column: { name: version, valueNumeric: 0 }
+        - insert:
+            tableName: prize
+            columns:
+              - column: { name: campaign_id, valueNumeric: 1 }
+              - column: { name: name, value: "二獎 - eSpring 濾心折抵券" }
+              - column: { name: is_consolation, valueBoolean: false }
+              - column: { name: probability_bps, valueNumeric: 1500 }
+              - column: { name: total_stock, valueNumeric: 50 }
+              - column: { name: remaining_stock, valueNumeric: 50 }
+              - column: { name: sort_order, valueNumeric: 2 }
+              - column: { name: version, valueNumeric: 0 }
+        - insert:
+            tableName: prize
+            columns:
+              - column: { name: campaign_id, valueNumeric: 1 }
+              - column: { name: name, value: "三獎 - 商城 100 元購物金" }
+              - column: { name: is_consolation, valueBoolean: false }
+              - column: { name: probability_bps, valueNumeric: 3000 }
+              - column: { name: total_stock, valueNumeric: 200 }
+              - column: { name: remaining_stock, valueNumeric: 200 }
+              - column: { name: sort_order, valueNumeric: 3 }
+              - column: { name: version, valueNumeric: 0 }
+        - insert:
+            tableName: prize
+            columns:
+              - column: { name: campaign_id, valueNumeric: 1 }
+              - column: { name: name, value: "銘謝惠顧" }
+              - column: { name: is_consolation, valueBoolean: true }
+              - column: { name: probability_bps, valueNumeric: 5000 }
+              - column: { name: sort_order, valueNumeric: 4 }
+              - column: { name: version, valueNumeric: 0 }
