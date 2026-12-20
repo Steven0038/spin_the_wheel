@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spin-the-wheel-config
+  namespace: spin-the-wheel
+data:
+  SPRING_PROFILES_ACTIVE: "prod"
+  SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres.spin-the-wheel.svc.cluster.local:5432/lottery"
+  SPRING_DATASOURCE_USERNAME: "lottery"
+  DB_POOL_MAX_SIZE: "20"
+  DB_POOL_MIN_IDLE: "5"
+  REDIS_HOST: "redis.spin-the-wheel.svc.cluster.local"
+  REDIS_PORT: "6379"
+  LOTTERY_REDIS_ENABLED: "true"
+  JWT_EXPIRATION_SECONDS: "3600"
+  RATE_LIMIT_ENABLED: "true"
+  RATE_LIMIT_GUAVA_QPS: "200"
+  RATE_LIMIT_IP_WINDOW_SECONDS: "60"
+  RATE_LIMIT_IP_MAX_REQUESTS: "120"
+  RATE_LIMIT_AUTO_BAN_THRESHOLD: "5"
+  RATE_LIMIT_AUTO_BAN_MINUTES: "30"
+  RISK_IP_FILTER_ENABLED: "true"
+  RISK_GEOIP_ENABLED: "true"
+  RISK_BLOCKED_COUNTRIES: ""
+  SWAGGER_ENABLED: "true"

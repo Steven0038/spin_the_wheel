@@ -1,0 +1,295 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-users-table
+      author: steven
+      changes:
+        - createTable:
+            tableName: users
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: username
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: password_hash
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: role
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 002-create-campaign-table
+      author: steven
+      changes:
+        - createTable:
+            tableName: campaign
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: VARCHAR(512)
+              - column:
+                  name: status
+                  type: VARCHAR(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_draws_per_user
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: max_batch_draw_size
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: start_time
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: end_time
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 003-create-prize-table
+      author: steven
+      changes:
+        - createTable:
+            tableName: prize
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: campaign_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_prize_campaign
+                    references: campaign(id)
+              - column:
+                  name: name
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_consolation
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: probability_bps
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: total_stock
+                  type: INT
+              - column:
+                  name: remaining_stock
+                  type: INT
+              - column:
+                  name: sort_order
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: ALTER TABLE prize ADD CONSTRAINT chk_prize_remaining_stock_non_negative CHECK (remaining_stock IS NULL OR remaining_stock >= 0);
+        - sql:
+            sql: ALTER TABLE prize ADD CONSTRAINT chk_prize_probability_bps_range CHECK (probability_bps >= 0 AND probability_bps <= 10000);
+        - createIndex:
+            tableName: prize
+            indexName: idx_prize_campaign_id
+            columns:
+              - column:
+                  name: campaign_id
+
+  - changeSet:
+      id: 004-create-user-draw-quota-table
+      author: steven
+      changes:
+        - createTable:
+            tableName: user_draw_quota
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: campaign_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_quota_campaign
+                    references: campaign(id)
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_quota_user
+                    references: users(id)
+              - column:
+                  name: used_count
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: user_draw_quota
+            columnNames: campaign_id, user_id
+            constraintName: uk_quota_campaign_user
+        - sql:
+            sql: ALTER TABLE user_draw_quota ADD CONSTRAINT chk_quota_used_non_negative CHECK (used_count >= 0);
+
+  - changeSet:
+      id: 005-create-draw-record-table
+      author: steven
+      changes:
+        - createTable:
+            tableName: draw_record
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: request_id
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: draw_seq
+                  type: INT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: campaign_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_draw_record_campaign
+                    references: campaign(id)
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_draw_record_user
+                    references: users(id)
+              - column:
+                  name: prize_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_draw_record_prize
+                    references: prize(id)
+              - column:
+                  name: prize_name_snapshot
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_consolation
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_fallback
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+              - column:
+                  name: client_ip
+                  type: VARCHAR(64)
+              - column:
+                  name: created_at
+                  type: TIMESTAMP WITH TIME ZONE
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: draw_record
+            columnNames: campaign_id, user_id, request_id, draw_seq
+            constraintName: uk_draw_record_idempotency
+        - createIndex:
+            tableName: draw_record
+            indexName: idx_draw_record_campaign_user
+            columns:
+              - column:
+                  name: campaign_id
+              - column:
+                  name: user_id

@@ -1,0 +1,23 @@
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.log
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# 嚴禁提交任何環境變數、憑證、金鑰或大型二進位資料庫檔案
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.mmdb
+k8s/secret.yaml
+k8s/*-secret.yaml
+!k8s/secret.example.yaml

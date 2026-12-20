@@ -1,0 +1,54 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+  datasource:
+    url: jdbc:h2:mem:lottery_test_${random.uuid};MODE=PostgreSQL;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+    hikari:
+      maximum-pool-size: 30
+      minimum-idle: 5
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  liquibase:
+    enabled: true
+
+management:
+  health:
+    redis:
+      enabled: false
+  endpoint:
+    health:
+      show-details: always
+
+lottery:
+  redis:
+    enabled: false
+    lock-ttl-ms: 5000
+    idempotency-ttl-seconds: 3600
+  jwt:
+    secret: test-only-jwt-secret-key-must-be-at-least-32-bytes-long-012345
+    expiration-seconds: 3600
+    issuer: amway-spin-the-wheel-test
+  rate-limit:
+    enabled: true
+    guava-permits-per-second: 500.0
+    guava-acquire-timeout-ms: 100
+    per-ip-window-seconds: 60
+    per-ip-max-requests: 1000
+    auto-ban-violation-threshold: 3
+    auto-ban-minutes: 15
+    permanent-ban-threshold: 2
+  risk:
+    ip-filter-enabled: true
+    geo-ip-enabled: true
+    blocked-countries: []
+
+logging:
+  level:
+    com.amway.lottery: INFO

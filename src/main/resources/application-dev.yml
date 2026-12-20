@@ -1,0 +1,13 @@
+spring:
+  jpa:
+    show-sql: false
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.amway.lottery: DEBUG
+    org.springframework.security: INFO

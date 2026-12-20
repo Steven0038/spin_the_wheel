@@ -1,0 +1,133 @@
+spring:
+  application:
+    name: spin-the-wheel
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/lottery}
+    username: ${SPRING_DATASOURCE_USERNAME:lottery}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: LotteryHikariPool
+      maximum-pool-size: ${DB_POOL_MAX_SIZE:20}
+      minimum-idle: ${DB_POOL_MIN_IDLE:5}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:5000}
+      idle-timeout: 300000
+      max-lifetime: 1800000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: ${REDIS_TIMEOUT:2000ms}
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: framework
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: when-authorized
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    path: /swagger-ui.html
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      redisCache:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 3
+        ignoreExceptions:
+          - com.amway.lottery.api.exception.LotteryException
+      redisDrawGuard:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 3
+        ignoreExceptions:
+          - com.amway.lottery.api.exception.LotteryException
+  bulkhead:
+    instances:
+      lotteryDraw:
+        maxConcurrentCalls: ${LOTTERY_BULKHEAD_MAX_CONCURRENT:64}
+        maxWaitDuration: ${LOTTERY_BULKHEAD_MAX_WAIT_MS:500ms}
+
+lottery:
+  redis:
+    enabled: ${LOTTERY_REDIS_ENABLED:true}
+    lock-ttl-ms: ${LOTTERY_LOCK_TTL_MS:10000}
+    idempotency-ttl-seconds: ${LOTTERY_IDEMPOTENCY_TTL_SECONDS:86400}
+  jwt:
+    secret: ${JWT_SECRET:}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:3600}
+    issuer: ${JWT_ISSUER:amway-spin-the-wheel}
+  cache:
+    campaign-ttl-seconds: ${CACHE_CAMPAIGN_TTL_SECONDS:300}
+    null-ttl-seconds: ${CACHE_NULL_TTL_SECONDS:60}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    guava-permits-per-second: ${RATE_LIMIT_GUAVA_QPS:200.0}
+    guava-acquire-timeout-ms: ${RATE_LIMIT_GUAVA_TIMEOUT_MS:100}
+    per-ip-window-seconds: ${RATE_LIMIT_IP_WINDOW_SECONDS:60}
+    per-ip-max-requests: ${RATE_LIMIT_IP_MAX_REQUESTS:120}
+    auto-ban-violation-threshold: ${RATE_LIMIT_AUTO_BAN_THRESHOLD:5}
+    auto-ban-minutes: ${RATE_LIMIT_AUTO_BAN_MINUTES:30}
+    permanent-ban-threshold: ${RATE_LIMIT_PERMANENT_BAN_THRESHOLD:3}
+  risk:
+    ip-filter-enabled: ${RISK_IP_FILTER_ENABLED:true}
+    geo-ip-enabled: ${RISK_GEOIP_ENABLED:true}
+    geo-ip-db-path: ${GEOIP_DB_PATH:}
+    blocked-countries: ${RISK_BLOCKED_COUNTRIES:}
+  bootstrap:
+    admin-username: ${BOOTSTRAP_ADMIN_USERNAME:}
+    admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSZ} %-5level [%thread] [traceId=%X{traceId:-}] %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.amway.lottery: INFO

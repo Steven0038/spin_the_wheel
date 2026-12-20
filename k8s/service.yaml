@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: spin-the-wheel
+  namespace: spin-the-wheel
+  labels:
+    app: spin-the-wheel
+spec:
+  type: ClusterIP
+  selector:
+    app: spin-the-wheel
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

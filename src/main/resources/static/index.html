@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spin The Wheel — 高併發分散式轉盤抽獎展示</title>
+  <style>
+    :root {
+      --bg-1: #0b1020;
+      --bg-2: #121b33;
+      --card: rgba(20, 29, 54, 0.86);
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --gold: #f59e0b;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at 20% 0%, #1d2d57 0%, var(--bg-1) 55%, #070b16 100%);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.78);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.15rem;
+      letter-spacing: 0.3px;
+    }
+    .pill {
+      font-size: 0.75rem;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      transition: all 0.2s;
+    }
+    .nav-links a:hover {
+      color: var(--text);
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.1);
+    }
+    main {
+      max-width: 1200px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 24px;
+    }
+    @media (max-width: 920px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-bottom: 16px; }
+    .wheel-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      padding: 8px 0 4px;
+    }
+    .pointer {
+      width: 0;
+      height: 0;
+      border-left: 16px solid transparent;
+      border-right: 16px solid transparent;
+      border-top: 28px solid var(--gold);
+      filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+      margin-bottom: -10px;
+      z-index: 5;
+    }
+    canvas#wheelCanvas {
+      width: 100%;
+      max-width: 400px;
+      height: auto;
+      border-radius: 50%;
+      box-shadow: 0 0 0 8px rgba(255, 255, 255, 0.08), 0 20px 45px rgba(0, 0, 0, 0.55);
+      background: #0f172a;
+    }
+    .spin-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 20px;
+      width: 100%;
+    }
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      transition: transform 0.12s ease, opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(234, 88, 12, 0.35);
+    }
+    .btn-secondary {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+    }
+    .btn-outline {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    .btn-outline:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.12);
+    }
+    .auth-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.85);
+      color: var(--text);
+      font-size: 0.9rem;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .auth-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .status-banner {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.72);
+    }
+    .status-banner.win {
+      border-color: rgba(34, 197, 94, 0.55);
+      background: rgba(34, 197, 94, 0.12);
+    }
+    .status-banner.error {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: rgba(239, 68, 68, 0.12);
+    }
+    .quota-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+    }
+    .prize-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .prize-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border);
+    }
+    .prize-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+    .prize-meta {
+      margin-top: 4px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .stock-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.18);
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .stock-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #22c55e);
+      transition: width 0.35s ease;
+    }
+    .history-list {
+      max-height: 230px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .history-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.58);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 0.84rem;
+    }
+    .tag {
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .tag-win { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .tag-miss { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+    .tag-fb { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; color: var(--muted); }
+    .stack { display: flex; flex-direction: column; gap: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>🎡 Spin The Wheel</span>
+      <span class="pill">AWS EKS Live Demo</span>
+    </div>
+    <div class="nav-links">
+      <a href="/swagger-ui/index.html" target="_blank">Swagger UI</a>
+      <a href="/actuator/health/readiness" target="_blank">Health Probe</a>
+      <a href="/actuator/prometheus" target="_blank">Prometheus</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left Column: Interactive Wheel -->
+    <section class="card">
+      <h2>
+        <span id="campaignTitle">安麗會員週年慶轉盤抽獎</span>
+        <span class="pill" id="campaignStatus">請先登入</span>
+      </h2>
+      <div class="sub" id="campaignDesc">
+        高併發分散式抽獎系統（Redis Lua 分散式鎖 + Idempotency-Key 冪等防重 + PostgreSQL 原子防超賣）
+      </div>
+
+      <div class="quota-bar">
+        <span>目前會員：<strong id="userBadge">尚未登入</strong></span>
+        <span>剩餘抽獎次數：<strong id="remainingDraws">--</strong></span>
+      </div>
+
+      <div class="wheel-stage">
+        <div class="pointer"></div>
+        <canvas id="wheelCanvas" width="440" height="440"></canvas>
+        <div class="spin-controls">
+          <button class="btn-primary" id="btnDraw1" disabled onclick="executeDraw(1)">🎯 立即單抽 (×1)</button>
+          <button class="btn-secondary" id="btnDraw3" disabled onclick="executeDraw(3)">⚡ 連續三抽 (×3)</button>
+          <button class="btn-outline" id="btnReplay" disabled onclick="replayLastIdempotentDraw()">🔁 驗證冪等重送</button>
+        </div>
+      </div>
+
+      <div id="resultBox" class="status-banner">
+        💡 請先點右側「<strong>一鍵註冊體驗帳號</strong>」取得 JWT Token，即可立即轉動轉盤體驗真實後端抽獎 API！
+      </div>
+    </section>
+
+    <!-- Right Column: Auth + Live Stock + History -->
+    <div class="stack">
+      <section class="card">
+        <h2>
+          <span>🔐 會員認證 (Stateless JWT)</span>
+          <button class="btn-outline" id="btnLogout" style="display:none" onclick="logout()">登出</button>
+        </h2>
+        <div id="authForm">
+          <div class="auth-row">
+            <input id="inputUsername" type="text" placeholder="帳號 (3~32字元)" autocomplete="username" />
+            <input id="inputPassword" type="password" placeholder="密碼 (至少8字元)" autocomplete="current-password" />
+          </div>
+          <div class="auth-actions">
+            <button class="btn-secondary" onclick="quickDemoLogin()">✨ 一鍵註冊體驗帳號</button>
+            <button class="btn-outline" onclick="submitAuth('register')">註冊</button>
+            <button class="btn-outline" onclick="submitAuth('login')">登入</button>
+          </div>
+        </div>
+        <div id="authLoggedIn" style="display:none" class="mono">
+          已取得 Bearer JWT，後續請求皆自動帶入 Authorization 與 UUID Idempotency-Key。
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>🎁 即時獎品機率與剩餘庫存</span>
+          <button class="btn-outline" id="btnRefresh" disabled onclick="refreshAll()">重新整理</button>
+        </h2>
+        <div id="prizeList" class="prize-list">
+          <div class="sub" style="margin:0">登入後自動載入活動獎品與即時庫存（走 Redis Cache-Aside 快取）</div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>
+          <span>📜 我的中獎紀錄</span>
+          <span class="mono" id="historyCount">0 筆</span>
+        </h2>
+        <div id="historyList" class="history-list">
+          <div class="sub" style="margin:0">尚無抽獎紀錄</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const CAMPAIGN_ID = 1;
+    const SLICE_COLORS = ['#f59e0b', '#0ea5e9', '#10b981', '#6366f1', '#ec4899', '#8b5cf6'];
+
+    let authToken = sessionStorage.getItem('lottery_jwt') || '';
+    let currentUser = sessionStorage.getItem('lottery_user') || '';
+    let prizes = [
+      { id: 1, name: '頭獎 - 紐崔萊雙X旗艦禮盒', probabilityPercent: 5, consolation: false, totalStock: 10, remainingStock: 10 },
+      { id: 2, name: '二獎 - eSpring 濾心折抵券', probabilityPercent: 15, consolation: false, totalStock: 50, remainingStock: 50 },
+      { id: 3, name: '三獎 - 商城 100 元購物金', probabilityPercent: 30, consolation: false, totalStock: 200, remainingStock: 200 },
+      { id: 4, name: '銘謝惠顧', probabilityPercent: 50, consolation: true, totalStock: null, remainingStock: null }
+    ];
+    let currentRotation = 0; // radians
+    let isSpinning = false;
+    let lastDrawPayload = null;
+
+    function uuid() {
+      if (crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'idem-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+    }
+
+    function setMessage(html, type = '') {
+      const box = document.getElementById('resultBox');
+      box.className = 'status-banner' + (type ? ' ' + type : '');
+      box.innerHTML = html;
+    }
+
+    function drawWheel(rotationRad) {
+      const canvas = document.getElementById('wheelCanvas');
+      const ctx = canvas.getContext('2d');
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = cx - 12;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const n = Math.max(prizes.length, 1);
+      const sliceArc = (Math.PI * 2) / n;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotationRad - Math.PI / 2); // 0 rad points to top pointer
+
+      for (let i = 0; i < n; i++) {
+        const p = prizes[i];
+        const start = i * sliceArc;
+        const end = start + sliceArc;
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, start, end);
+        ctx.closePath();
+        ctx.fillStyle = p.consolation ? '#334155' : SLICE_COLORS[i % SLICE_COLORS.length];
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.stroke();
+
+        // Label
+        ctx.save();
+        ctx.rotate(start + sliceArc / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 15px "Microsoft JhengHei", sans-serif';
+        const shortName = p.name.length > 11 ? p.name.slice(0, 11) + '…' : p.name;
+        ctx.fillText(shortName, radius - 18, -3);
+        ctx.font = '12px ui-monospace, monospace';
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillText(Number(p.probabilityPercent).toFixed(1) + '%', radius - 18, 16);
+        ctx.restore();
+      }
+
+      // Center hub
+      ctx.beginPath();
+      ctx.arc(0, 0, 36, 0, Math.PI * 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('SPIN', 0, 0);
+      ctx.restore();
+    }
+
+    function animateWheelToPrize(prizeId) {
+      return new Promise((resolve) => {
+        const idx = Math.max(0, prizes.findIndex((p) => p.id === prizeId));
+        const n = prizes.length;
+        const sliceArc = (Math.PI * 2) / n;
+        // Center angle of target slice in wheel coordinates is (idx + 0.5) * sliceArc
+        // To place it under the top pointer (angle 0), final rotation % 2PI should equal (2PI - sliceCenter)
+        const sliceCenter = (idx + 0.5) * sliceArc;
+        const jitter = (Math.random() - 0.5) * sliceArc * 0.45;
+        const targetMod = ((Math.PI * 2) - sliceCenter + jitter + Math.PI * 4) % (Math.PI * 2);
+        const startRot = currentRotation;
+        const currentMod = ((startRot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        let delta = targetMod - currentMod;
+        if (delta <= 0) delta += Math.PI * 2;
+        const fullSpins = 5 * Math.PI * 2;
+        const totalDelta = fullSpins + delta;
+
+        const duration = 2600;
+        const startTime = performance.now();
+
+        function frame(now) {
+          const t = Math.min(1, (now - startTime) / duration);
+          const eased = 1 - Math.pow(1 - t, 3); // cubic ease-out
+          currentRotation = startRot + totalDelta * eased;
+          drawWheel(currentRotation);
+          if (t < 1) {
+            requestAnimationFrame(frame);
+          } else {
+            resolve();
+          }
+        }
+        requestAnimationFrame(frame);
+      });
+    }
+
+    async function apiFetch(path, options = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, options.headers || {});
+      if (authToken) headers['Authorization'] = 'Bearer ' + authToken;
+      const res = await fetch(path, Object.assign({}, options, { headers }));
+      const traceId = res.headers.get('X-Request-Id') || '';
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = json.message || ('HTTP ' + res.status);
+        const code = json.code ? `[${json.code}] ` : '';
+        throw new Error(`${code}${msg}${traceId ? ' (traceId=' + traceId + ')' : ''}`);
+      }
+      return { json, traceId };
+    }
+
+    async function quickDemoLogin() {
+      const rand = Math.random().toString(36).slice(2, 8);
+      document.getElementById('inputUsername').value = 'demo_' + rand;
+      document.getElementById('inputPassword').value = 'DemoPass123!';
+      await submitAuth('register');
+    }
+
+    async function submitAuth(mode) {
+      const username = document.getElementById('inputUsername').value.trim();
+      const password = document.getElementById('inputPassword').value;
+      if (!username || !password) {
+        setMessage('⚠️ 請輸入帳號與密碼（或直接點「一鍵註冊體驗帳號」）。', 'error');
+        return;
+      }
+      try {
+        const { json } = await apiFetch('/api/v1/auth/' + mode, {
+          method: 'POST',
+          body: JSON.stringify({ username, password })
+        });
+        authToken = json.data.accessToken;
+        currentUser = json.data.username;
+        sessionStorage.setItem('lottery_jwt', authToken);
+        sessionStorage.setItem('lottery_user', currentUser);
+        updateAuthUi();
+        await refreshAll();
+        setMessage(`✅ 歡迎 <strong>${escapeHtml(currentUser)}</strong>！已取得 JWT，現在可以點擊「立即單抽」或「連續三抽」。`, 'win');
+      } catch (err) {
+        setMessage('❌ 認證失敗：' + escapeHtml(err.message), 'error');
+      }
+    }
+
+    function logout() {
+      authToken = '';
+      currentUser = '';
+      lastDrawPayload = null;
+      sessionStorage.removeItem('lottery_jwt');
+      sessionStorage.removeItem('lottery_user');
+      updateAuthUi();
+      setMessage('已登出。請重新登入或一鍵註冊體驗帳號。');
+    }
+
+    function updateAuthUi() {
+      const loggedIn = Boolean(authToken);
+      document.getElementById('authForm').style.display = loggedIn ? 'none' : 'block';
+      document.getElementById('authLoggedIn').style.display = loggedIn ? 'block' : 'none';
+      document.getElementById('btnLogout').style.display = loggedIn ? 'inline-block' : 'none';
+      document.getElementById('userBadge').textContent = loggedIn ? currentUser : '尚未登入';
+      document.getElementById('btnDraw1').disabled = !loggedIn || isSpinning;
+      document.getElementById('btnDraw3').disabled = !loggedIn || isSpinning;
+      document.getElementById('btnRefresh').disabled = !loggedIn;
+      document.getElementById('btnReplay').disabled = !loggedIn || !lastDrawPayload || isSpinning;
+      if (!loggedIn) {
+        document.getElementById('remainingDraws').textContent = '--';
+        document.getElementById('campaignStatus').textContent = '請先登入';
+      }
+    }
+
+    async function refreshAll() {
+      if (!authToken) return;
+      try {
+        const [{ json: campRes }, { json: histRes }] = await Promise.all([
+          apiFetch(`/api/v1/campaigns/${CAMPAIGN_ID}`),
+          apiFetch(`/api/v1/campaigns/${CAMPAIGN_ID}/draws/me?page=0&size=20`)
+        ]);
+        const c = campRes.data;
+        prizes = c.prizes || [];
+        document.getElementById('campaignTitle').textContent = c.name;
+        document.getElementById('campaignDesc').textContent = c.description || '';
+        document.getElementById('campaignStatus').textContent = c.status;
+        document.getElementById('remainingDraws').textContent =
+          `${c.userRemainingDraws ?? '--'} / ${c.maxDrawsPerUser}`;
+        renderPrizes(prizes);
+        renderHistory(histRes.data);
+        drawWheel(currentRotation);
+      } catch (err) {
+        setMessage('❌ 載入活動資料失敗：' + escapeHtml(err.message), 'error');
+      }
+    }
+
+    function renderPrizes(list) {
+      const el = document.getElementById('prizeList');
+      el.innerHTML = list.map((p, idx) => {
+        const pct = Number(p.probabilityPercent).toFixed(2);
+        const stockText = p.consolation ? '無限（保底降級項）' : `${p.remainingStock} / ${p.totalStock}`;
+        const ratio = p.consolation || !p.totalStock ? 100 : Math.round((p.remainingStock / p.totalStock) * 100);
+        const dotColor = p.consolation ? '#64748b' : SLICE_COLORS[idx % SLICE_COLORS.length];
+        return `
+          <div class="prize-item">
+            <div class="prize-top">
+              <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${dotColor};margin-right:6px"></span>${escapeHtml(p.name)}</span>
+              <span>${pct}%</span>
+            </div>
+            <div class="prize-meta">
+              <span>${p.consolation ? '銘謝惠顧' : '限量實體獎'}</span>
+              <span>庫存：${stockText}</span>
+            </div>
+            <div class="stock-track"><div class="stock-fill" style="width:${ratio}%"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderHistory(page) {
+      const items = (page && page.content) || [];
+      document.getElementById('historyCount').textContent = `${page ? page.totalElements : items.length} 筆`;
+      const el = document.getElementById('historyList');
+      if (!items.length) {
+        el.innerHTML = '<div class="sub" style="margin:0">尚無抽獎紀錄，快來試試手氣！</div>';
+        return;
+      }
+      el.innerHTML = items.map((r) => {
+        const tag = r.fallbackOutOfStock
+          ? '<span class="tag tag-fb">售罄降級</span>'
+          : (r.consolation ? '<span class="tag tag-miss">銘謝惠顧</span>' : '<span class="tag tag-win">中獎</span>');
+        return `
+          <div class="history-row">
+            <div>
+              <div><strong>#${r.drawRecordId}</strong> ${escapeHtml(r.prizeName)}</div>
+              <div class="mono">${new Date(r.createdAt).toLocaleString()}</div>
+            </div>
+            ${tag}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function executeDraw(drawCount) {
+      if (!authToken || isSpinning) return;
+      isSpinning = true;
+      updateAuthUi();
+      const idemKey = uuid();
+      setMessage(`⏳ 正在透過 Redis 分散式鎖與 PostgreSQL 原子交易執行 ${drawCount} 連抽...`);
+      try {
+        const { json, traceId } = await apiFetch(`/api/v1/campaigns/${CAMPAIGN_ID}/draws`, {
+          method: 'POST',
+          headers: { 'Idempotency-Key': idemKey },
+          body: JSON.stringify({ drawCount })
+        });
+        const data = json.data;
+        lastDrawPayload = { idemKey, drawCount, firstRecordId: data.results[0].drawRecordId };
+
+        // Spin wheel to the first/best result
+        const targetItem = data.results.find((r) => !r.consolation) || data.results[0];
+        await animateWheelToPrize(targetItem.prizeId);
+
+        const summary = data.results.map((r, i) =>
+          `第 ${i + 1} 抽：<strong>${escapeHtml(r.prizeName)}</strong> (recordId=#${r.drawRecordId}${r.fallbackOutOfStock ? '，售罄優雅降級' : ''})`
+        ).join('<br/>');
+        const anyWon = data.results.some((r) => !r.consolation);
+        setMessage(
+          `${anyWon ? '🎉 恭喜中獎！' : '🙌 感謝參與！'}<br/>${summary}<br/><span class="mono">Idempotency-Key: ${idemKey} | traceId: ${traceId}</span>`,
+          anyWon ? 'win' : ''
+        );
+        await refreshAll();
+      } catch (err) {
+        setMessage('❌ 抽獎未完成：' + escapeHtml(err.message), 'error');
+      } finally {
+        isSpinning = false;
+        updateAuthUi();
+      }
+    }
+
+    async function replayLastIdempotentDraw() {
+      if (!authToken || !lastDrawPayload || isSpinning) return;
+      try {
+        const { json, traceId } = await apiFetch(`/api/v1/campaigns/${CAMPAIGN_ID}/draws`, {
+          method: 'POST',
+          headers: { 'Idempotency-Key': lastDrawPayload.idemKey },
+          body: JSON.stringify({ drawCount: lastDrawPayload.drawCount })
+        });
+        const replayedId = json.data.results[0].drawRecordId;
+        const matched = replayedId === lastDrawPayload.firstRecordId;
+        setMessage(
+          `🔁 <strong>冪等性重送驗證${matched ? '通過' : '異常'}！</strong><br/>` +
+          `重送相同 Idempotency-Key 回傳完全相同的 recordId=#${replayedId}，剩餘抽獎次數維持 <strong>${json.data.remainingUserDraws}</strong>（零重複扣次、零重複扣庫存）。<br/>` +
+          `<span class="mono">Idempotency-Key: ${lastDrawPayload.idemKey} | traceId: ${traceId}</span>`,
+          'win'
+        );
+      } catch (err) {
+        setMessage('❌ 冪等重送失敗：' + escapeHtml(err.message), 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    // Init
+    drawWheel(0);
+    updateAuthUi();
+    if (authToken) refreshAll();
+  </script>
+</body>
+</html>

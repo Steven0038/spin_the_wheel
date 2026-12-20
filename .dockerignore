@@ -1,0 +1,15 @@
+target/*
+!target/spin-the-wheel-*.jar
+.git/
+.gitignore
+.env
+.env.*
+*.log
+*.mmdb
+.idea/
+.vscode/
+k8s/
+load-test/
+docs/
+docker-compose.yml
+nginx/

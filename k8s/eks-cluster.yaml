@@ -1,0 +1,47 @@
+# ==============================================================================
+# AWS EKS 最低成本展示叢集設定檔（eksctl）
+# 預估成本（us-east-1）：
+#   - EKS Control Plane : ~$0.100/hr
+#   - 1 x t3.medium Spot: ~$0.013/hr
+#   - ALB + 20GiB gp3   : ~$0.027/hr
+#   - 停用 NAT Gateway  : 省 ~$33/月（DB 與 Redis 嚴格限定 ClusterIP 叢集內通訊）
+#   - 總計約 ~$0.14/hr（展示 5 小時後拆除總花費 < $0.75 USD）
+# ==============================================================================
+apiVersion: eksctl.io/v1alpha5
+kind: ClusterConfig
+
+metadata:
+  name: spin-the-wheel-demo
+  region: us-east-1
+  version: "1.37"
+
+vpc:
+  nat:
+    gateway: Disable
+
+iam:
+  withOIDC: true
+  serviceAccounts:
+    - metadata:
+        name: aws-load-balancer-controller
+        namespace: kube-system
+      wellKnownPolicies:
+        awsLoadBalancerController: true
+
+managedNodeGroups:
+  - name: spot-demo-ng
+    instanceTypes:
+      - t3.medium
+      - t3a.medium
+    spot: true
+    desiredCapacity: 1
+    minSize: 1
+    maxSize: 2
+    volumeSize: 20
+    volumeType: gp3
+    privateNetworking: false
+    labels:
+      role: demo-workload
+    tags:
+      project: amway-spin-the-wheel
+      env: demo

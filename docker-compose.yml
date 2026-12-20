@@ -1,0 +1,106 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lottery-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lottery}
+      POSTGRES_USER: ${POSTGRES_USER:-lottery}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-lottery} -d ${POSTGRES_DB:-lottery}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks:
+      - lottery-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: lottery-redis
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}
+    networks:
+      - lottery-net
+
+  app1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lottery-app-1
+    environment: &app-env
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-lottery}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-lottery}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET (min 32 bytes) must be set in .env}
+      JWT_EXPIRATION_SECONDS: ${JWT_EXPIRATION_SECONDS:-3600}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      RATE_LIMIT_GUAVA_QPS: ${RATE_LIMIT_GUAVA_QPS:-200}
+      RATE_LIMIT_IP_WINDOW_SECONDS: ${RATE_LIMIT_IP_WINDOW_SECONDS:-60}
+      RATE_LIMIT_IP_MAX_REQUESTS: ${RATE_LIMIT_IP_MAX_REQUESTS:-120}
+      RISK_IP_FILTER_ENABLED: ${RISK_IP_FILTER_ENABLED:-true}
+      RISK_GEOIP_ENABLED: ${RISK_GEOIP_ENABLED:-true}
+      RISK_BLOCKED_COUNTRIES: ${RISK_BLOCKED_COUNTRIES:-}
+      GEOIP_DB_PATH: ${GEOIP_DB_PATH:-}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - lottery-net
+
+  app2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lottery-app-2
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - lottery-net
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: lottery-nginx
+    ports:
+      - "${NGINX_PORT:-8080}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - app1
+      - app2
+    networks:
+      - lottery-net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  lottery-net:
+    driver: bridge
