@@ -9,7 +9,7 @@ spec:
     kind: Deployment
     name: spin-the-wheel
   minReplicas: 2
-  maxReplicas: 6
+  maxReplicas: 3
   metrics:
     - type: Resource
       resource:
@@ -22,4 +22,4 @@ spec:
         name: memory
         target:
           type: Utilization
-          averageUtilization: 80
+          averageUtilization: 85
